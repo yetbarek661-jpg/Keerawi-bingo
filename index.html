@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>KEERAWI BINGO</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#0b0818;--panel:#15102a;--chip:#2a2048;--orange:#ff6d00;
+  --green:#00c853;--text:#fff;--muted:#9a94b0;--danger:#e53935;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);color:var(--text);
+  min-height:100vh;padding-bottom:72px;overflow-x:hidden;
+}
+.topbar{
+  text-align:center;padding:10px;font-weight:900;letter-spacing:1.5px;
+  background:#120c24;position:sticky;top:0;z-index:40;font-size:14px;
+}
+.screen{display:none;padding:6px 8px}
+.screen.active{display:block}
+.stats{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:6px;
+}
+.stat{
+  background:linear-gradient(160deg,#3a2a6a,#2a1f50);
+  border-radius:10px;padding:6px 2px;text-align:center;
+}
+.stat span{display:block;font-size:8px;color:var(--muted);text-transform:uppercase}
+.stat strong{font-size:11px;font-weight:800}
+/* ===== LIVE: always 2 columns like the sample ===== */
+.live-grid{
+  display:grid;
+  grid-template-columns:1.15fr 0.95fr;
+  gap:6px;
+  align-items:start;
+}
+.panel{
+  background:var(--panel);border-radius:14px;padding:6px;
+  border:1px solid #2e2450;
+}
+.letters{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-bottom:4px}
+.letters span{
+  text-align:center;font-weight:900;font-size:11px;padding:5px 0;
+  border-radius:8px;color:#111;
+}
+.lb{background:#42a5f5}.li{background:#5c6bc0}
+.ln{background:#ab47bc}.lg{background:#66bb6a}.lo{background:#ffa726}
+.board{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.board .n{
+  background:#3a3358;color:#d0ccd8;border-radius:6px;
+  text-align:center;padding:3px 0;font-size:9px;font-weight:700;
+  min-height:18px;line-height:18px;
+}
+.board .n.called{
+  background:linear-gradient(145deg,#ff8a00,#ff6d00);color:#fff;
+}
+.board .n.last{
+  background:#00e676;color:#003d1a;
+  box-shadow:0 0 0 2px #00e67688;
+}
+.side{display:flex;flex-direction:column;gap:5px;min-width:0}
+.last-box{
+  background:#1e1735;border-radius:12px;padding:8px;text-align:center;
+  border:1px solid #3d2a5c;min-height:52px;
+}
+.last-box .lbl{font-size:9px;color:var(--muted);letter-spacing:.5px}
+.last-box .val{font-size:28px;font-weight:900;color:#ffd54f;line-height:1.1}
+.sound-row,.auto-row{
+  display:flex;align-items:center;justify-content:space-between;
+  background:#1e1735;border-radius:12px;padding:7px 10px;font-size:11px;
+}
+.sound-btn{
+  width:32px;height:32px;border:none;border-radius:50%;
+  background:#3a3358;color:#fff;font-size:14px;cursor:pointer;
+}
+.hist{
+  background:#1e1735;border-radius:10px;padding:6px 8px;
+  font-size:10px;color:#b0a8c8;max-height:40px;overflow-y:auto;
+  min-height:28px;line-height:1.3;
+}
+.switch{
+  width:40px;height:22px;background:#555;border-radius:12px;
+  position:relative;cursor:pointer;flex-shrink:0;
+}
+.switch.on{background:var(--green)}
+.switch::after{
+  content:"";position:absolute;width:16px;height:16px;
+  background:#fff;border-radius:50%;top:3px;left:3px;transition:.2s;
+}
+.switch.on::after{left:21px}
+.cartelas{
+  display:flex;flex-direction:column;gap:5px;
+  max-height:48vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.cartela{
+  background:#1a1430;border-radius:12px;padding:5px;
+  border:1px solid #3d2a5c;
+}
+.cartela .letters span{font-size:10px;padding:3px 0}
+.cartela.mini .letters span{font-size:8px;padding:2px 0}
+.cartela.mini .cc{padding:2px 0;font-size:8px;min-height:14px}
+.c-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.cc{
+  background:#fff;color:#222;border-radius:4px;
+  text-align:center;padding:4px 0;font-size:10px;font-weight:700;
+  min-height:16px;line-height:16px;
+}
+.cc.free{background:#00c853;color:#fff}
+.cc.marked{background:#1565c0;color:#fff}
+.c-badge{
+  text-align:center;font-size:10px;color:var(--muted);
+  margin-top:3px;font-weight:800;letter-spacing:.3px;
+}
+.bottom{
+  position:fixed;bottom:0;left:0;right:0;
+  display:none;grid-template-columns:1fr 1fr 1fr;gap:8px;
+  padding:8px 10px 12px;background:#0a0614;
+  border-top:1px solid #2a1a40;z-index:50;
+}
+.bottom.show{display:grid}
+.ba{
+  border:none;border-radius:14px;padding:12px 4px;font-weight:800;
+  font-size:12px;cursor:pointer;
+}
+.ba-leave{background:var(--danger);color:#fff}
+.ba-ref{background:#3a3358;color:#fff}
+.ba-auto{background:var(--green);color:#fff}
+/* home / pick */
+.hero{text-align:center;padding:28px 12px 12px}
+.hero h1{font-size:22px;margin-bottom:6px}
+.hero p{color:var(--muted);font-size:13px}
+.wallet-box{
+  background:var(--panel);border-radius:14px;padding:14px;margin:12px 0;
+  border:1px solid #2e2450;text-align:center;
+}
+.btn-main{
+  width:100%;border:none;border-radius:16px;padding:16px;
+  background:linear-gradient(135deg,#ff8a00,#ff6d00);
+  color:#fff;font-weight:900;font-size:18px;cursor:pointer;margin-top:10px;
+}
+.pick-head{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:8px;font-size:13px;
+}
+.timer{font-weight:900;color:#ffd54f}
+.timer.urgent{color:#ff5252}
+.pick-grid{
+  display:grid;grid-template-columns:repeat(8,1fr);gap:4px;
+  max-height:58vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.cell{
+  background:#1a1430;border:1px solid #2e2450;border-radius:8px;
+  text-align:center;padding:8px 0;font-size:11px;font-weight:700;cursor:pointer;
+}
+.cell.mine{background:#546e7a;color:#fff;border-color:#78909c}
+.cell.sold{background:#333;color:#666;pointer-events:none}
+.cell.locked{opacity:.55}
+#mine-list{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
+.toast{
+  display:none;position:fixed;left:50%;bottom:80px;transform:translateX(-50%);
+  background:#222;color:#fff;padding:10px 16px;border-radius:12px;
+  font-size:13px;z-index:99;max-width:90%;
+}
+</style>
+</head>
+<body>
+<div class="topbar">KEERAWI BINGO</div>
+<div id="toast" class="toast"></div>
+
+<!-- HOME -->
+<div class="screen active" id="screen-home">
+  <div class="hero">
+    <h1>🎱 KEERAWI BINGO</h1>
+    <p>1–600 Cartela · Stake 10 ብር</p>
+  </div>
+  <div class="wallet-box">
+    <div style="font-size:12px;color:var(--muted)">PLAY WALLET</div>
+    <div style="font-size:22px;font-weight:900" id="bal-show">— ብር</div>
+  </div>
+  <button class="btn-main" type="button" onclick="goPlay()">PLAY 10</button>
+</div>
+
+<!-- PICK -->
+<div class="screen" id="screen-pick">
+  <div class="pick-head">
+    <span>ካርድ ይምረጡ (1–4)</span>
+    <span class="timer" id="timer">40s</span>
+  </div>
+  <div class="pick-grid" id="pick-grid"></div>
+  <div id="mine-list">የእርስዎ: —</div>
+  <button class="btn-main" style="margin-top:10px" type="button" onclick="goLive()">LIVE ጨዋታ →</button>
+</div>
+
+<!-- LIVE: one screen = 1-75 board + cartela(s) -->
+<div class="screen" id="screen-live">
+  <div class="stats">
+    <div class="stat"><span>Game ID</span><strong id="st-game">—</strong></div>
+    <div class="stat"><span>Players</span><strong id="st-players">—</strong></div>
+    <div class="stat"><span>Bet</span><strong>10</strong></div>
+    <div class="stat"><span>Derash</span><strong id="st-pot">—</strong></div>
+    <div class="stat"><span>Called</span><strong id="st-called">0</strong></div>
+  </div>
+  <div class="live-grid">
+    <!-- LEFT: BINGO board 1-75 -->
+    <div class="panel">
+      <div class="letters">
+        <span class="lb">B</span><span class="li">I</span>
+        <span class="ln">N</span><span class="lg">G</span><span class="lo">O</span>
+      </div>
+      <div class="board" id="num-board"></div>
+    </div>
+    <!-- RIGHT: last + sound + auto + cartela -->
+    <div class="side">
+      <div class="last-box">
+        <div class="lbl">LAST CALLED</div>
+        <div class="val" id="last-call">—</div>
+      </div>
+      <div class="sound-row">
+        <span style="color:var(--muted)">Sound</span>
+        <button class="sound-btn" type="button" id="sound-btn" onclick="toggleSound()">🔊</button>
+      </div>
+      <div class="hist" id="called-hist">Last numbers: —</div>
+      <div class="auto-row">
+        <span style="font-weight:800;letter-spacing:1px;font-size:11px">AUTOMATIC</span>
+        <div class="switch on" id="auto-switch" onclick="toggleAuto()"></div>
+      </div>
+      <div class="cartelas" id="cartelas-box"></div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom" id="bottom-live">
+  <button class="ba ba-leave" type="button" onclick="leaveLive()">LEAVE</button>
+  <button class="ba ba-ref" type="button" onclick="refreshLive()">REFRESH</button>
+  <button class="ba ba-auto" type="button" onclick="toggleAuto()">AUTOMATIC</button>
+</div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor("#0b0818"); tg.setBackgroundColor("#0b0818"); } catch (e) {}
+}
+const TOTAL = 600, MAX_PICK = 4, SELECT_SEC = 40;
+const API_BASE = localStorage.getItem("kb_api") || "https://worker-production-39574bf6.up.railway.app";
+let mine = new Set(), sold = new Set(), called = [];
+let soundOn = true, autoOn = true, locked = false;
+let timeLeft = SELECT_SEC, timerId = null, pollTimer = null;
+try {
+  JSON.parse(localStorage.getItem("kb_mine_v4") || "[]").forEach(n => mine.add(+n));
+  soundOn = localStorage.getItem("kb_sound") !== "0";
+  autoOn = localStorage.getItem("kb_auto") !== "0";
+} catch (e) {}
+const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+
+function toast(m) {
+  const el = document.getElementById("toast");
+  el.textContent = m; el.style.display = "block";
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.style.display = "none", 2200);
+}
+function saveMine() {
+  try { localStorage.setItem("kb_mine_v4", JSON.stringify([...mine])); } catch (e) {}
+}
+function showScreen(name) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("screen-" + name).classList.add("active");
+  const bot = document.getElementById("bottom-live");
+  if (name === "live") bot.classList.add("show");
+  else bot.classList.remove("show");
+}
+function sendToBot(payload) {
+  payload.ts = Date.now();
+  if (user) payload.user_id = user.id;
+  if (tg && tg.sendData) {
+    try { tg.sendData(JSON.stringify(payload)); } catch (e) { toast("ከ PLAY ቁልፍ ይክፈቱ"); }
+  }
+}
+function range(a, b) {
+  const o = []; for (let i = a; i <= b; i++) o.push(i); return o;
+}
+
+/* ---- pick ---- */
+function goPlay() {
+  locked = false; timeLeft = SELECT_SEC;
+  buildPick(); showScreen("pick"); startTimer();
+  sendToBot({ action: "selection_start", seconds: SELECT_SEC });
+}
+function startTimer() {
+  if (timerId) clearInterval(timerId);
+  const el = document.getElementById("timer");
+  el.textContent = timeLeft + "s"; el.classList.remove("urgent");
+  timerId = setInterval(() => {
+    timeLeft--;
+    el.textContent = Math.max(0, timeLeft) + "s";
+    if (timeLeft <= 10) el.classList.add("urgent");
+    if (timeLeft <= 0) {
+      clearInterval(timerId); locked = true;
+      document.querySelectorAll(".cell").forEach(c => c.classList.add("locked"));
+      toast("ጊዜ አልቋል");
+      sendToBot({ action: "selection_done", cards: [...mine] });
+      if (mine.size) goLive();
+    }
+  }, 1000);
+}
+function buildPick() {
+  const g = document.getElementById("pick-grid");
+  g.innerHTML = "";
+  for (let i = 1; i <= TOTAL; i++) {
+    const d = document.createElement("div");
+    d.className = "cell"; d.textContent = i;
+    if (sold.has(i)) d.classList.add("sold");
+    if (mine.has(i)) d.classList.add("mine");
+    if (locked) d.classList.add("locked");
+    d.onclick = () => onPick(i, d);
+    g.appendChild(d);
+  }
+  updateMineList();
+}
+function onPick(n, el) {
+  if (locked) return toast("ጊዜ አልቋል");
+  if (sold.has(n) && !mine.has(n)) return toast("ተሽጧል");
+  if (mine.has(n)) {
+    mine.delete(n);
+    el.classList.remove("mine");
+    saveMine();
+    sendToBot({ action: "release", card: n });
+    updateMineList();
+    return;
+  }
+  if (mine.size >= MAX_PICK) return toast("ከፍተኛ 4 ካርድ");
+  mine.add(n);
+  el.classList.add("mine");
+  saveMine();
+  sendToBot({ action: "buy", card: n });
+  updateMineList();
+}
+function updateMineList() {
+  const a = [...mine].sort((x,y)=>x-y);
+  document.getElementById("mine-list").textContent =
+    a.length ? ("የእርስዎ: " + a.join(", ")) : "የእርስዎ: —";
+}
+
+/* ---- live board + cartela on ONE screen ---- */
+function buildNumBoard() {
+  const board = document.getElementById("num-board");
+  board.innerHTML = "";
+  const cols = [range(1,15), range(16,30), range(31,45), range(46,60), range(61,75)];
+  const cs = new Set(called);
+  const last = called.length ? called[called.length - 1] : null;
+  for (let r = 0; r < 15; r++) {
+    for (let c = 0; c < 5; c++) {
+      const n = cols[c][r];
+      const d = document.createElement("div");
+      d.className = "n";
+      d.textContent = n;
+      if (cs.has(n)) d.classList.add("called");
+      if (n === last) d.classList.add("last");
+      board.appendChild(d);
+    }
+  }
+}
+function seededRandom(seed) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return function () {
+    s = s * 16807 % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+function makeGrid(cardId) {
+  const rnd = seededRandom(cardId * 9973 + 13);
+  function sample(arr, k) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a.slice(0, k);
+  }
+  const cols = [
+    sample(range(1,15),5), sample(range(16,30),5), sample(range(31,45),5),
+    sample(range(46,60),5), sample(range(61,75),5)
+  ];
+  const grid = [];
+  for (let r = 0; r < 5; r++)
+    grid.push([cols[0][r], cols[1][r], cols[2][r], cols[3][r], cols[4][r]]);
+  grid[2][2] = "FREE";
+  return grid;
+}
+function renderCartelas() {
+  const box = document.getElementById("cartelas-box");
+  box.innerHTML = "";
+  const ids = [...mine].sort((a,b)=>a-b);
+  if (!ids.length) {
+    box.innerHTML = "<p style='color:var(--muted);font-size:11px;text-align:center;padding:8px'>ካርድ የለዎትም</p>";
+    return;
+  }
+  const multi = ids.length > 1;
+  const cs = new Set(called);
+  ids.forEach(id => {
+    const grid = makeGrid(id);
+    const wrap = document.createElement("div");
+    wrap.className = "cartela" + (multi ? " mini" : "");
+    let h = '<div class="letters"><span class="lb">B</span><span class="li">I</span><span class="ln">N</span><span class="lg">G</span><span class="lo">O</span></div>';
+    h += '<div class="c-grid">';
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        const v = grid[r][c];
+        let cls = "cc";
+        if (v === "FREE") cls += " free";
+        else if (cs.has(v)) cls += " marked";
+        h += '<div class="' + cls + '">' + (v === "FREE" ? "★" : v) + "</div>";
+      }
+    }
+    h += '</div><div class="c-badge">CARTELA # ' + id + "</div>";
+    wrap.innerHTML = h;
+    box.appendChild(wrap);
+  });
+}
+function updateLiveUI() {
+  const last = called.length ? called[called.length - 1] : null;
+  document.getElementById("last-call").textContent = last != null ? last : "—";
+  document.getElementById("st-called").textContent = called.length;
+  document.getElementById("called-hist").textContent =
+    called.length ? ("Last: " + called.slice(-12).join(", ")) : "Last numbers: —";
+  document.getElementById("sound-btn").textContent = soundOn ? "🔊" : "🔇";
+  document.getElementById("auto-switch").classList.toggle("on", autoOn);
+  if (!document.getElementById("st-pot").dataset.fromApi)
+    document.getElementById("st-pot").textContent =
+      mine.size ? Math.floor(mine.size * 10 * 0.8) : "—";
+  buildNumBoard();
+  renderCartelas();
+}
+async function fetchState() {
+  if (!API_BASE || API_BASE.indexOf("YOUR-APP") !== -1) return null;
+  try {
+    const r = await fetch(API_BASE + "/api/state", { cache: "no-store" });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { return null; }
+}
+function applyState(s) {
+  if (!s) return;
+  if (Array.isArray(s.called)) called = s.called.slice();
+  if (s.round_id != null) document.getElementById("st-game").textContent = "R" + s.round_id;
+  if (s.players != null) document.getElementById("st-players").textContent = s.players;
+  if (s.pot != null) {
+    document.getElementById("st-pot").textContent = s.pot;
+    document.getElementById("st-pot").dataset.fromApi = "1";
+  }
+  if (Array.isArray(s.sold_cards)) sold = new Set(s.sold_cards);
+  updateLiveUI();
+}
+function startPolling() {
+  stopPolling();
+  pollTimer = setInterval(async () => {
+    if (!document.getElementById("screen-live").classList.contains("active")) return;
+    applyState(await fetchState());
+  }, 1500);
+}
+function stopPolling() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+function goLive() {
+  if (!mine.size) return toast("መጀመሪያ ካርድ ይምረጡ");
+  if (timerId) clearInterval(timerId);
+  showScreen("live");
+  updateLiveUI();   // draws 1-75 + cartela(s) immediately
+  startPolling();
+  fetchState().then(applyState);
+  sendToBot({ action: "go_live", cards: [...mine] });
+}
+function toggleSound() {
+  soundOn = !soundOn;
+  localStorage.setItem("kb_sound", soundOn ? "1" : "0");
+  updateLiveUI();
+  sendToBot({ action: "user_sound", on: soundOn });
+  toast(soundOn ? "Sound ON" : "Sound OFF");
+}
+function toggleAuto() {
+  autoOn = !autoOn;
+  localStorage.setItem("kb_auto", autoOn ? "1" : "0");
+  updateLiveUI();
+  sendToBot({ action: "user_auto", on: autoOn });
+  toast(autoOn ? "AUTO ON" : "AUTO OFF");
+}
+function refreshLive() {
+  fetchState().then(applyState);
+  updateLiveUI();
+  toast("Refreshed");
+}
+function leaveLive() {
+  stopPolling();
+  showScreen("home");
+  sendToBot({ action: "leave" });
+}
+updateMineList();
+</script>
+</body>
+</html>
